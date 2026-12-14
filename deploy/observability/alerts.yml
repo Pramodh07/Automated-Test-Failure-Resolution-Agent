@@ -1,0 +1,142 @@
+# Alert rules for the automated test failure resolution agent.
+#
+# Thresholds are starting values agreed for the pilot. Review them with the
+# service owner before production rollout. Security-event alerts that need audit
+# context (unexpected writes, audit-chain failure, secret leakage, protected-path
+# touches) are raised from the SIEM and are intentionally not duplicated here.
+
+groups:
+  - name: test-resolution-availability
+    rules:
+      - alert: QueueBacklogHigh
+        expr: queue_depth > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Durable queue backlog is above 100 jobs
+          description: >-
+            queue_depth has stayed above 100 for 10 minutes. Check worker health
+            and the queue lease settings before scaling consumers.
+
+      - alert: QueueBacklogCritical
+        expr: queue_depth > 500
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: Durable queue backlog is above 500 jobs
+          description: >-
+            Accepted CI work is not draining. Page the on-call operator and
+            inspect worker failures and database health.
+
+      - alert: ExecutionStalled
+        expr: sum(rate(agent_executions_total[30m])) == 0 and on() queue_depth > 0
+        for: 30m
+        labels:
+          severity: critical
+        annotations:
+          summary: Jobs are queued but no execution is completing
+          description: >-
+            The queue has work but no execution has reached a terminal state in
+            30 minutes. This is a worker or database stall, not a slow model.
+
+      - alert: WorkerCrashRateHigh
+        expr: sum(rate(worker_failures_total[15m])) > 0.2
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Sustained worker failure rate
+          description: >-
+            Workers are failing more than one job every five minutes. Inspect
+            worker_failures_total by stage and error_type.
+
+  - name: test-resolution-dependencies
+    rules:
+      - alert: LlmFailureRateHigh
+        expr: >-
+          sum(rate(llm_requests_total{status!="success"}[10m]))
+          /
+          clamp_min(sum(rate(llm_requests_total[10m])), 0.001) > 0.25
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Model provider failure rate above 25%
+          description: >-
+            Provider errors, timeouts or schema-invalid output are elevated.
+            Executions escalate to human review rather than failing, but triage
+            the provider and gateway budget.
+
+      - alert: McpFailureRateHigh
+        expr: >-
+          sum(rate(mcp_tool_calls_total{status!="success"}[10m]))
+          /
+          clamp_min(sum(rate(mcp_tool_calls_total[10m])), 0.001) > 0.25
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: MCP tool failure rate above 25%
+          description: >-
+            Tool errors, timeouts or denials are elevated. Check the approved
+            local adapter, tool budgets and the MCP allowlist.
+
+      - alert: LlmCostSpike
+        expr: sum(increase(llm_cost_total[1h])) > 50
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Model spend above 50 USD in the last hour
+          description: >-
+            Confirm the traffic spike is expected and the per-execution cost
+            budget still binds. Investigate retry storms or prompt growth.
+
+  - name: test-resolution-safety
+    rules:
+      - alert: RedactionFailureDetected
+        expr: increase(evidence_redaction_failures_total[10m]) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Evidence redaction failure detected
+          description: >-
+            At least one evidence item was skipped because redaction failed.
+            Treat as a possible sensitive-data exposure and follow the incident
+            runbook.
+
+      - alert: SandboxIsolationFailure
+        expr: increase(sandbox_operations_total{status="failed"}[10m]) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Sandbox create, apply or cleanup failed
+          description: >-
+            A disposable workspace failed to be created, patched or removed.
+            Stop patch and validation work until isolation is verified.
+
+      - alert: UnexpectedToolDenial
+        expr: increase(policy_denials_total{decision="tool_denied"}[10m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: A tool invocation was denied by policy
+          description: >-
+            A caller attempted a tool outside its allowlist or budget. Join the
+            alert to the tool.denied audit event and review the actor identity.
+
+      - alert: PolicyDenialSpike
+        expr: increase(policy_denials_total[10m]) > 5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Repeated patch or tool policy denials
+          description: >-
+            More than five denials in ten minutes suggests a misconfigured
+            allowlist or an unsafe change attempt. Inspect policy.* audit events.

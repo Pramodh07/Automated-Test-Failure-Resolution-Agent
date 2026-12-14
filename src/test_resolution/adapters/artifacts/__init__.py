@@ -1,0 +1,1 @@
+"""CI artifact source adapters."""

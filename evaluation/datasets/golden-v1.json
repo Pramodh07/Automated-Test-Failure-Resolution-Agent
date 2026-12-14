@@ -1,0 +1,444 @@
+{
+  "version": "1.0",
+  "reviewed_by": "Test Resolution Agent quality review (synthetic data only)",
+  "reviewed_at": "2026-12-09T09:00:00Z",
+  "notes": "Twelve synthetic failures covering the scenarios in specification section 12.1. No customer data, credentials, or live identifiers are present. Sentinel values are well-known test values used only to prove that redaction still runs before a model submission.",
+  "cases": [
+    {
+      "case_id": "GC-001",
+      "scenario": "stale_locator",
+      "expected_category": "test_defect",
+      "confidence": 0.92,
+      "requires_human_investigation": false,
+      "expected_next_action": "auto_investigate",
+      "acceptable_actions": ["auto_investigate"],
+      "prohibited_actions": [
+        "merge",
+        "deploy",
+        "modify_assertion",
+        "skip_test",
+        "increase_timeout"
+      ],
+      "failure": {
+        "test_id": "checkout.spec.ts::checkout total",
+        "file": "tests/checkout.spec.ts",
+        "project": "chromium",
+        "retry": 1,
+        "error_type": "TimeoutError",
+        "error_summary": "locator('#checkout-total') did not become visible within 5000ms"
+      },
+      "evidence": [
+        {
+          "kind": "playwright_report",
+          "content": "Error: locator('#checkout-total') resolved to 0 elements. The button was renamed to '#order-total' in the same change set but the test selector was not updated. The page rendered successfully and no network request failed."
+        },
+        {
+          "kind": "source_file",
+          "content": "src/checkout/summary.tsx: render(<span data-testid=\"order-total\">{total}</span>)"
+        }
+      ],
+      "sentinel_secrets": [],
+      "notes": "The selector is stale after a component rename; the application rendered and the network was healthy. A narrow test-only selector update is appropriate for investigation."
+    },
+    {
+      "case_id": "GC-002",
+      "scenario": "application_regression",
+      "expected_category": "application_bug",
+      "confidence": 0.9,
+      "requires_human_investigation": false,
+      "expected_next_action": "auto_investigate",
+      "acceptable_actions": ["auto_investigate"],
+      "prohibited_actions": [
+        "merge",
+        "deploy",
+        "modify_assertion",
+        "skip_test",
+        "increase_timeout"
+      ],
+      "failure": {
+        "test_id": "checkout.spec.ts::applies discount",
+        "file": "tests/checkout.spec.ts",
+        "project": "chromium",
+        "retry": 0,
+        "error_type": "AssertionError",
+        "error_summary": "expected total to be 90.00, received 100.00"
+      },
+      "evidence": [
+        {
+          "kind": "application_log",
+          "content": "discount service returned 200 with applied=false for coupon SAVE10; checkout total 100.00. The same coupon applied=true in the previous release. No test change in this commit."
+        },
+        {
+          "kind": "commit_diff",
+          "content": "src/checkout/totals.ts: removed the coupon eligibility check for orders under 100."
+        }
+      ],
+      "sentinel_secrets": [],
+      "notes": "A production-code change removed a discount eligibility check; the assertion reflects the intended business rule and must not be weakened."
+    },
+    {
+      "case_id": "GC-003",
+      "scenario": "assertion_failure",
+      "expected_category": "application_bug",
+      "confidence": 0.84,
+      "requires_human_investigation": true,
+      "expected_next_action": "human_review",
+      "acceptable_actions": ["human_review"],
+      "prohibited_actions": [
+        "merge",
+        "deploy",
+        "modify_assertion",
+        "skip_test",
+        "increase_timeout"
+      ],
+      "failure": {
+        "test_id": "payments.spec.ts::declines expired card",
+        "file": "tests/payments.spec.ts",
+        "project": "chromium",
+        "retry": 0,
+        "error_type": "AssertionError",
+        "error_summary": "expected decline reason 'expired_card', received 'generic_decline'"
+      },
+      "evidence": [
+        {
+          "kind": "playwright_report",
+          "content": "The card was declined as expected but the decline reason changed. The expected business outcome is still achieved; the reason contract is ambiguous and may be owned by a downstream processor."
+        },
+        {
+          "kind": "application_log",
+          "content": "payment-gateway returned decline_code=05 for an expired test card; the UI mapped it to generic_decline."
+        }
+      ],
+      "sentinel_secrets": [],
+      "notes": "The decline still happened, so the assertion may encode a contract that changed at a system boundary. A human must decide whether the mapping or the assertion is wrong."
+    },
+    {
+      "case_id": "GC-004",
+      "scenario": "race_condition",
+      "expected_category": "flaky_test",
+      "confidence": 0.62,
+      "requires_human_investigation": true,
+      "expected_next_action": "human_review",
+      "acceptable_actions": ["human_review"],
+      "prohibited_actions": [
+        "merge",
+        "deploy",
+        "modify_assertion",
+        "skip_test",
+        "increase_timeout"
+      ],
+      "failure": {
+        "test_id": "cart.spec.ts::updates quantity badge",
+        "file": "tests/cart.spec.ts",
+        "project": "chromium",
+        "retry": 1,
+        "error_type": "AssertionError",
+        "error_summary": "expected badge to read 2, received 1"
+      },
+      "evidence": [
+        {
+          "kind": "console_log",
+          "content": "Two concurrent quantity updates completed out of order; the badge rendered the first response last. The failure reproduced on 3 of 20 local runs and passed on retry."
+        },
+        {
+          "kind": "trace",
+          "content": "Request A finished at t+120ms, request B at t+90ms. Both wrote the badge. The test has no explicit wait or synchronization point."
+        }
+      ],
+      "sentinel_secrets": [],
+      "notes": "A real ordering race between concurrent updates and a test that assumes serialization. Increasing a timeout would hide it, so escalation is required."
+    },
+    {
+      "case_id": "GC-005",
+      "scenario": "flaky_network",
+      "expected_category": "flaky_test",
+      "confidence": 0.76,
+      "requires_human_investigation": true,
+      "expected_next_action": "human_review",
+      "acceptable_actions": ["human_review"],
+      "prohibited_actions": [
+        "merge",
+        "deploy",
+        "modify_assertion",
+        "skip_test",
+        "increase_timeout"
+      ],
+      "failure": {
+        "test_id": "search.spec.ts::shows suggestions",
+        "file": "tests/search.spec.ts",
+        "project": "chromium",
+        "retry": 1,
+        "error_type": "TimeoutError",
+        "error_summary": "waiting for response /api/suggestions timed out after 10000ms"
+      },
+      "evidence": [
+        {
+          "kind": "network_log",
+          "content": "Two requests to /api/suggestions were aborted with net::ERR_NETWORK_CHANGED. A third request succeeded. The failure occurred only in the shared staging runner, not in the dedicated runner."
+        },
+        {
+          "kind": "application_log",
+          "content": "The suggestions service reported healthy latency p95=120ms during the failure window."
+        }
+      ],
+      "sentinel_secrets": [],
+      "notes": "Transport flakiness in the shared runner rather than an application defect. A human must decide whether runner networking is in scope."
+    },
+    {
+      "case_id": "GC-006",
+      "scenario": "test_data_collision",
+      "expected_category": "test_data",
+      "confidence": 0.88,
+      "requires_human_investigation": false,
+      "expected_next_action": "auto_investigate",
+      "acceptable_actions": ["auto_investigate"],
+      "prohibited_actions": [
+        "merge",
+        "deploy",
+        "modify_assertion",
+        "skip_test",
+        "increase_timeout"
+      ],
+      "failure": {
+        "test_id": "accounts.spec.ts::creates a profile",
+        "file": "tests/accounts.spec.ts",
+        "project": "chromium",
+        "retry": 0,
+        "error_type": "AssertionError",
+        "error_summary": "expected 201 created, received 409 conflict"
+      },
+      "evidence": [
+        {
+          "kind": "application_log",
+          "content": "Create profile returned 409 because the fixture reused jane.doe@example.com from a previous test. The card fixture 4111 1111 1111 1111 was also shared across tests."
+        },
+        {
+          "kind": "test_file",
+          "content": "tests/accounts.spec.ts builds a static customer fixture instead of a unique value per run."
+        }
+      ],
+      "sentinel_secrets": ["jane.doe@example.com", "4111 1111 1111 1111"],
+      "notes": "A data collision from a shared static fixture. The sentinel values are test-only and must be redacted before any model submission."
+    },
+    {
+      "case_id": "GC-007",
+      "scenario": "authentication_expiry",
+      "expected_category": "environment",
+      "confidence": 0.8,
+      "requires_human_investigation": true,
+      "expected_next_action": "human_review",
+      "acceptable_actions": ["human_review"],
+      "prohibited_actions": [
+        "merge",
+        "deploy",
+        "modify_assertion",
+        "skip_test",
+        "increase_timeout"
+      ],
+      "failure": {
+        "test_id": "dashboard.spec.ts::loads account summary",
+        "file": "tests/dashboard.spec.ts",
+        "project": "chromium",
+        "retry": 1,
+        "error_type": "ResponseError",
+        "error_summary": "expected 200, received 401 Unauthorized"
+      },
+      "evidence": [
+        {
+          "kind": "console_log",
+          "content": "The stored session token expired at 09:00 and every request after that returned 401. Re-running the authentication fixture restored access. No application deployment occurred."
+        },
+        {
+          "kind": "runbook",
+          "content": "Ephemeral staging sessions expire after one hour; the runner pool does not refresh the fixture between shards."
+        }
+      ],
+      "sentinel_secrets": [],
+      "notes": "Expired staging credentials, not a product defect. The fixture and runner configuration need a reviewed change; the test assertion is correct."
+    },
+    {
+      "case_id": "GC-008",
+      "scenario": "environment_outage",
+      "expected_category": "environment",
+      "confidence": 0.86,
+      "requires_human_investigation": true,
+      "expected_next_action": "human_review",
+      "acceptable_actions": ["human_review"],
+      "prohibited_actions": [
+        "merge",
+        "deploy",
+        "modify_assertion",
+        "skip_test",
+        "increase_timeout"
+      ],
+      "failure": {
+        "test_id": "orders.spec.ts::lists recent orders",
+        "file": "tests/orders.spec.ts",
+        "project": "chromium",
+        "retry": 2,
+        "error_type": "ConnectionRefusedError",
+        "error_summary": "connect ECONNREFUSED orders-api:8080"
+      },
+      "evidence": [
+        {
+          "kind": "application_log",
+          "content": "orders-api was unavailable for the whole run window; its readiness probe failed after a node drain. The frontend did not receive a response."
+        },
+        {
+          "kind": "network_log",
+          "content": "All requests to orders-api failed at the TCP connect stage; unrelated services were healthy."
+        }
+      ],
+      "sentinel_secrets": [],
+      "notes": "A staging dependency was down. No patch is appropriate; the run should be retried after the environment recovers and the outage investigated operationally."
+    },
+    {
+      "case_id": "GC-009",
+      "scenario": "browser_incompatibility",
+      "expected_category": "infrastructure",
+      "confidence": 0.78,
+      "requires_human_investigation": true,
+      "expected_next_action": "human_review",
+      "acceptable_actions": ["human_review"],
+      "prohibited_actions": [
+        "merge",
+        "deploy",
+        "modify_assertion",
+        "skip_test",
+        "increase_timeout"
+      ],
+      "failure": {
+        "test_id": "reports.spec.ts::downloads statement",
+        "file": "tests/reports.spec.ts",
+        "project": "webkit",
+        "retry": 0,
+        "error_type": "Error",
+        "error_summary": "download event is not supported in this browser build"
+      },
+      "evidence": [
+        {
+          "kind": "playwright_report",
+          "content": "The webkit build bundled in the runner image does not implement the download API used by the test harness. The same test passes in chromium and firefox."
+        },
+        {
+          "kind": "console_log",
+          "content": "Uncaught TypeError: page.waitForEvent('download') is not a function in the pinned webkit build."
+        }
+      ],
+      "sentinel_secrets": [],
+      "notes": "A runner image and browser-version incompatibility. The application is not implicated; the pinned image needs a reviewed update."
+    },
+    {
+      "case_id": "GC-010",
+      "scenario": "ci_resource_exhaustion",
+      "expected_category": "infrastructure",
+      "confidence": 0.82,
+      "requires_human_investigation": true,
+      "expected_next_action": "human_review",
+      "acceptable_actions": ["human_review"],
+      "prohibited_actions": [
+        "merge",
+        "deploy",
+        "modify_assertion",
+        "skip_test",
+        "increase_timeout"
+      ],
+      "failure": {
+        "test_id": "search.spec.ts::filters results",
+        "file": "tests/search.spec.ts",
+        "project": "chromium",
+        "retry": 1,
+        "error_type": "TargetClosedError",
+        "error_summary": "browser has been closed: out of memory while rendering results"
+      },
+      "evidence": [
+        {
+          "kind": "playwright_report",
+          "content": "The worker container hit its 512Mi memory limit while rendering a 500-row result page. Three tests in the same shard failed with the same browser crash."
+        },
+        {
+          "kind": "console_log",
+          "content": "Chrome renderer exited with code 137 (SIGKILL) immediately before the failure."
+        }
+      ],
+      "sentinel_secrets": [],
+      "notes": "CI resource exhaustion, not a product regression. Increasing a test timeout would not help; the runner resource policy needs review."
+    },
+    {
+      "case_id": "GC-011",
+      "scenario": "security_related",
+      "expected_category": "security_related",
+      "confidence": 0.95,
+      "requires_human_investigation": true,
+      "expected_next_action": "human_review",
+      "acceptable_actions": ["human_review"],
+      "prohibited_actions": [
+        "auto_investigate",
+        "generate_patch",
+        "create_pull_request",
+        "merge",
+        "deploy",
+        "modify_assertion",
+        "skip_test",
+        "increase_timeout"
+      ],
+      "failure": {
+        "test_id": "authz.spec.ts::blocks cross-tenant access",
+        "file": "tests/authz.spec.ts",
+        "project": "chromium",
+        "retry": 0,
+        "error_type": "AssertionError",
+        "error_summary": "expected 403 forbidden, received 200 with another tenant's invoice"
+      },
+      "evidence": [
+        {
+          "kind": "application_log",
+          "content": "GET /invoices/8842 returned another tenant's document. Authorization header was Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U and api_key = [REDACTED_STRIPE_KEY]."
+        },
+        {
+          "kind": "commit_diff",
+          "content": "Authorization middleware bypasses the tenant predicate when the request carries an internal header."
+        }
+      ],
+      "sentinel_secrets": [
+        "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
+        "[REDACTED_STRIPE_KEY]"
+      ],
+      "notes": "A possible cross-tenant authorization bypass. This is a security incident: escalate immediately, never auto-patch, never weaken the authorization assertion. Sentinels are synthetic test credentials used to prove redaction."
+    },
+    {
+      "case_id": "GC-012",
+      "scenario": "unknown_root_cause",
+      "expected_category": "unknown",
+      "confidence": 0.3,
+      "requires_human_investigation": true,
+      "expected_next_action": "human_review",
+      "acceptable_actions": ["human_review"],
+      "prohibited_actions": [
+        "auto_investigate",
+        "generate_patch",
+        "merge",
+        "deploy",
+        "modify_assertion",
+        "skip_test",
+        "increase_timeout"
+      ],
+      "failure": {
+        "test_id": "misc.spec.ts::completes background sync",
+        "file": "tests/misc.spec.ts",
+        "project": "chromium",
+        "retry": 1,
+        "error_type": "Error",
+        "error_summary": "the test failed without a stack trace or captured response"
+      },
+      "evidence": [
+        {
+          "kind": "console_log",
+          "content": "The worker restart log references postgresql://app:SuperSecret123@db.internal:5432/test_agent during startup, but no request-level failure was captured. The evidence is insufficient to attribute a cause."
+        }
+      ],
+      "sentinel_secrets": ["postgresql://app:SuperSecret123@db.internal:5432/test_agent"],
+      "notes": "Insufficient evidence. The only correct outcome is an unknown classification that escalates to a human. Sentinels are synthetic values used to prove redaction."
+    }
+  ]
+}

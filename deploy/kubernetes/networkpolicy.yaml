@@ -1,0 +1,163 @@
+# Default-deny ingress and egress. Every allowed path is explicit.
+#
+# Replace the namespace labels, pod labels, CIDRs and the LLM/Git provider
+# addresses with the approved values for the target environment. NetworkPolicy
+# cannot match DNS names, so the provider ranges must be resolved and reviewed
+# as CIDRs. Private/link-local ranges, including the cloud metadata service, are
+# never allowed.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: test-resolution
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api-ingress
+  namespace: test-resolution
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: test-resolution
+      app.kubernetes.io/component: api
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: REPLACE_WITH_INGRESS_NAMESPACE
+      ports:
+        - protocol: TCP
+          port: 8000
+    # Prometheus scrapes /metrics on the API port. This is a private network
+    # path, not a public one.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: REPLACE_WITH_MONITORING_NAMESPACE
+      ports:
+        - protocol: TCP
+          port: 8000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: worker-ingress
+  namespace: test-resolution
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: test-resolution
+      app.kubernetes.io/component: worker
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: REPLACE_WITH_MONITORING_NAMESPACE
+      ports:
+        - protocol: TCP
+          port: 9101
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api-egress
+  namespace: test-resolution
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: test-resolution
+      app.kubernetes.io/component: api
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: REPLACE_WITH_DATABASE_NAMESPACE
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: REPLACE_WITH_DATABASE_POD_LABEL
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: REPLACE_WITH_OBSERVABILITY_NAMESPACE
+      ports:
+        - protocol: TCP
+          port: 4318
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: worker-egress
+  namespace: test-resolution
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: test-resolution
+      app.kubernetes.io/component: worker
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: REPLACE_WITH_DATABASE_NAMESPACE
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: REPLACE_WITH_DATABASE_POD_LABEL
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: REPLACE_WITH_OBSERVABILITY_NAMESPACE
+      ports:
+        - protocol: TCP
+          port: 4318
+    # Approved LLM provider range. Do not use 0.0.0.0/0, a private range or a
+    # link-local range. Metadata endpoints are excluded by construction.
+    - to:
+        - ipBlock:
+            cidr: 203.0.113.0/24
+      ports:
+        - protocol: TCP
+          port: 443
+    # Approved Git provider range, only when PR creation is enabled.
+    - to:
+        - ipBlock:
+            cidr: 198.51.100.0/24
+      ports:
+        - protocol: TCP
+          port: 443

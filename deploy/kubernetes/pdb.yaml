@@ -1,0 +1,26 @@
+# Voluntary-disruption budget. With one replica this permits an eviction rather
+# than blocking a node drain forever; increase replicas once the RWX storage and
+# reviewed object-store adapter are in place.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: test-resolution-api
+  namespace: test-resolution
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: test-resolution
+      app.kubernetes.io/component: api
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: test-resolution-worker
+  namespace: test-resolution
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: test-resolution
+      app.kubernetes.io/component: worker

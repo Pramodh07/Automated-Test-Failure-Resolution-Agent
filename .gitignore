@@ -1,0 +1,108 @@
+# ---------------------------------------------------------------------------
+# Secrets and local configuration
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.truststore
+
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+sdist/
+wheels/
+*.egg
+*.egg-info/
+.eggs/
+.pip-wheel-metadata/
+share/python-wheels/
+.venv/
+venv/
+env/
+ENV/
+
+# ---------------------------------------------------------------------------
+# Test, coverage and type-checking output
+# ---------------------------------------------------------------------------
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pytype/
+.pyre/
+.dmypy.json
+dmypy.json
+.hypothesis/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+junit.xml
+report.xml
+*.lcov
+
+# ---------------------------------------------------------------------------
+# Local runtime data and databases
+# ---------------------------------------------------------------------------
+.data/
+tmp/
+var/
+logs/
+*.log
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.backup
+backups/
+
+# ---------------------------------------------------------------------------
+# Generated security and SBOM artifacts
+# ---------------------------------------------------------------------------
+sbom.cdx.json
+sbom.spdx.json
+trivy-results.*
+*.sarif
+
+# ---------------------------------------------------------------------------
+# Local AI / agent tooling (not part of the service)
+# ---------------------------------------------------------------------------
+.agents/
+skills-lock.json
+
+# ---------------------------------------------------------------------------
+# IDE, editors and OS files
+# ---------------------------------------------------------------------------
+.idea/
+.vscode/
+.fleet/
+.history/
+*.swp
+*.swo
+*~
+*.suo
+*.user
+.DS_Store
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ---------------------------------------------------------------------------
+# Docker local overrides
+# ---------------------------------------------------------------------------
+docker-compose.override.yml
+compose.override.yaml

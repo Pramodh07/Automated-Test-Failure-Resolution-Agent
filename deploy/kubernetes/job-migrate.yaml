@@ -1,0 +1,56 @@
+# Run once per release, before the API and worker roll out. The job is safe to
+# re-run: Alembic migrations are idempotent at the revision level.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: test-resolution-migrate
+  namespace: test-resolution
+  labels:
+    app.kubernetes.io/name: test-resolution
+    app.kubernetes.io/component: migration
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: test-resolution
+        app.kubernetes.io/component: migration
+    spec:
+      serviceAccountName: test-resolution
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: REPLACE_WITH_INTERNAL_REGISTRY/test-resolution-agent@REPLACE_WITH_IMAGE_DIGEST
+          imagePullPolicy: IfNotPresent
+          command: ["alembic", "upgrade", "head"]
+          envFrom:
+            - configMapRef:
+                name: test-resolution-config
+            - secretRef:
+                name: test-resolution-secrets
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

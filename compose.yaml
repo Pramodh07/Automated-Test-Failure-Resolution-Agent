@@ -1,0 +1,224 @@
+name: test-resolution-agent
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-test_agent}
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+
+  migrate:
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-test_agent}
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OBSERVABILITY_ENABLED: ${OBSERVABILITY_ENABLED:-true}
+      METRICS_ENABLED: ${METRICS_ENABLED:-true}
+      OTEL_SERVICE_NAMESPACE: ${OTEL_SERVICE_NAMESPACE:-test-resolution}
+      OTEL_TRACES_EXPORTER: ${OTEL_TRACES_EXPORTER:-none}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_TRACES_SAMPLE_RATIO: ${OTEL_TRACES_SAMPLE_RATIO:-0.1}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-test_agent}
+      QUEUE_BACKEND: ${QUEUE_BACKEND:-local}
+      OBJECT_STORAGE_BACKEND: ${OBJECT_STORAGE_BACKEND:-local}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_MODEL: ${LLM_MODEL:-approved-model-name}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-30}
+      LLM_MAX_ATTEMPTS: ${LLM_MAX_ATTEMPTS:-3}
+      LLM_MAX_REQUESTS_PER_MINUTE: ${LLM_MAX_REQUESTS_PER_MINUTE:-60}
+      LLM_MAX_CALLS_PER_EXECUTION: ${LLM_MAX_CALLS_PER_EXECUTION:-8}
+      LLM_MAX_COST_PER_EXECUTION: ${LLM_MAX_COST_PER_EXECUTION:-1.00}
+      GIT_PROVIDER: ${GIT_PROVIDER:-mock}
+      GIT_ALLOWED_REPOSITORIES: ${GIT_ALLOWED_REPOSITORIES:-}
+      GIT_ALLOWED_BRANCHES: "${GIT_ALLOWED_BRANCHES:-main,feature/*}"
+      CI_WEBHOOK_SECRET: ${CI_WEBHOOK_SECRET:-}
+      CI_WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS: ${CI_WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS:-300}
+      MAX_WEBHOOK_BYTES: ${MAX_WEBHOOK_BYTES:-1000000}
+      API_AUTH_TOKEN: ${API_AUTH_TOKEN:-}
+      API_EVIDENCE_READ_TOKEN: ${API_EVIDENCE_READ_TOKEN:-}
+      OBJECT_STORAGE_ROOT: /var/lib/test-resolution/objects
+      ARTIFACT_SOURCE_ROOT: /var/lib/test-resolution/artifacts
+      MAX_EVIDENCE_BYTES: ${MAX_EVIDENCE_BYTES:-20000000}
+      MAX_EVIDENCE_BYTES_PER_EXECUTION: ${MAX_EVIDENCE_BYTES_PER_EXECUTION:-50000000}
+      MAX_EVIDENCE_ITEMS_PER_EXECUTION: ${MAX_EVIDENCE_ITEMS_PER_EXECUTION:-50}
+      EVIDENCE_RETENTION_DAYS: ${EVIDENCE_RETENTION_DAYS:-30}
+      MCP_ENABLED: ${MCP_ENABLED:-false}
+      MCP_ALLOWED_SERVERS: ${MCP_ALLOWED_SERVERS:-}
+      MCP_CLIENT_BACKEND: ${MCP_CLIENT_BACKEND:-local}
+      MCP_TIMEOUT_SECONDS: ${MCP_TIMEOUT_SECONDS:-10}
+      MCP_MAX_RESPONSE_BYTES: ${MCP_MAX_RESPONSE_BYTES:-256000}
+      MCP_MAX_RECORDS: ${MCP_MAX_RECORDS:-50}
+      MCP_RETRY_ATTEMPTS: ${MCP_RETRY_ATTEMPTS:-1}
+      MCP_RETRY_BASE_SECONDS: ${MCP_RETRY_BASE_SECONDS:-0.5}
+      REDACTION_ENABLED: "true"
+      PATCH_CREATION_ENABLED: "false"
+      PR_CREATION_ENABLED: "false"
+      PATCH_ALLOWED_PATHS: ${PATCH_ALLOWED_PATHS:-}
+      SANDBOX_BACKEND: ${SANDBOX_BACKEND:-local}
+      SANDBOX_ROOT: /var/lib/test-resolution/sandboxes
+      MAX_PATCH_BYTES: ${MAX_PATCH_BYTES:-1048576}
+      SANDBOX_MAX_FILES: ${SANDBOX_MAX_FILES:-20000}
+      SANDBOX_MAX_TOTAL_BYTES: ${SANDBOX_MAX_TOTAL_BYTES:-200000000}
+      SANDBOX_MAX_FILE_BYTES: ${SANDBOX_MAX_FILE_BYTES:-5000000}
+      REPOSITORY_WORKSPACE_ROOT: /var/lib/test-resolution/repository
+      VALIDATION_ENABLED: "false"
+      VALIDATION_SUITES: ${VALIDATION_SUITES:-}
+      VALIDATION_RUNNER_BACKEND: ${VALIDATION_RUNNER_BACKEND:-local}
+      VALIDATION_MAX_OUTPUT_BYTES: ${VALIDATION_MAX_OUTPUT_BYTES:-512000}
+      VALIDATION_RUNNER_IMAGE_DIGEST: ${VALIDATION_RUNNER_IMAGE_DIGEST:-}
+      PR_BASE_BRANCH: ${PR_BASE_BRANCH:-main}
+      PR_HEAD_BRANCH_PREFIX: ${PR_HEAD_BRANCH_PREFIX:-agent/test-resolution}
+      HUMAN_DECISIONS_ENABLED: "false"
+      HUMAN_DECISION_TOKEN: ${HUMAN_DECISION_TOKEN:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - objectstore:/var/lib/test-resolution/objects
+      - sandboxstore:/var/lib/test-resolution/sandboxes
+      - ./var/artifacts:/var/lib/test-resolution/artifacts:ro
+      - ./var/repository:/var/lib/test-resolution/repository:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  worker:
+    build: .
+    restart: unless-stopped
+    command: ["python", "-m", "test_resolution.workers.execution_worker"]
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OBSERVABILITY_ENABLED: ${OBSERVABILITY_ENABLED:-true}
+      METRICS_ENABLED: ${METRICS_ENABLED:-true}
+      OTEL_SERVICE_NAMESPACE: ${OTEL_SERVICE_NAMESPACE:-test-resolution}
+      OTEL_TRACES_EXPORTER: ${OTEL_TRACES_EXPORTER:-none}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_TRACES_SAMPLE_RATIO: ${OTEL_TRACES_SAMPLE_RATIO:-0.1}
+      WORKER_METRICS_ENABLED: ${WORKER_METRICS_ENABLED:-false}
+      WORKER_METRICS_HOST: ${WORKER_METRICS_HOST:-0.0.0.0}
+      WORKER_METRICS_PORT: ${WORKER_METRICS_PORT:-9101}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-test_agent}
+      QUEUE_BACKEND: ${QUEUE_BACKEND:-local}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_MODEL: ${LLM_MODEL:-approved-model-name}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-30}
+      LLM_MAX_ATTEMPTS: ${LLM_MAX_ATTEMPTS:-3}
+      LLM_MAX_REQUESTS_PER_MINUTE: ${LLM_MAX_REQUESTS_PER_MINUTE:-60}
+      LLM_MAX_CALLS_PER_EXECUTION: ${LLM_MAX_CALLS_PER_EXECUTION:-8}
+      LLM_MAX_COST_PER_EXECUTION: ${LLM_MAX_COST_PER_EXECUTION:-1.00}
+      GIT_PROVIDER: ${GIT_PROVIDER:-mock}
+      GIT_ALLOWED_REPOSITORIES: ${GIT_ALLOWED_REPOSITORIES:-}
+      GIT_ALLOWED_BRANCHES: "${GIT_ALLOWED_BRANCHES:-main,feature/*}"
+      CI_WEBHOOK_SECRET: ${CI_WEBHOOK_SECRET:-}
+      QUEUE_POLL_INTERVAL_SECONDS: ${QUEUE_POLL_INTERVAL_SECONDS:-1.0}
+      QUEUE_LEASE_SECONDS: ${QUEUE_LEASE_SECONDS:-60}
+      QUEUE_MAX_ATTEMPTS: ${QUEUE_MAX_ATTEMPTS:-5}
+      QUEUE_RETRY_BASE_SECONDS: ${QUEUE_RETRY_BASE_SECONDS:-2.0}
+      QUEUE_BATCH_SIZE: ${QUEUE_BATCH_SIZE:-10}
+      OBJECT_STORAGE_ROOT: /var/lib/test-resolution/objects
+      ARTIFACT_SOURCE_ROOT: /var/lib/test-resolution/artifacts
+      MAX_EVIDENCE_BYTES: ${MAX_EVIDENCE_BYTES:-20000000}
+      MAX_EVIDENCE_BYTES_PER_EXECUTION: ${MAX_EVIDENCE_BYTES_PER_EXECUTION:-50000000}
+      MAX_EVIDENCE_ITEMS_PER_EXECUTION: ${MAX_EVIDENCE_ITEMS_PER_EXECUTION:-50}
+      EVIDENCE_RETENTION_DAYS: ${EVIDENCE_RETENTION_DAYS:-30}
+      MCP_ENABLED: ${MCP_ENABLED:-false}
+      MCP_ALLOWED_SERVERS: ${MCP_ALLOWED_SERVERS:-}
+      MCP_CLIENT_BACKEND: ${MCP_CLIENT_BACKEND:-local}
+      MCP_TIMEOUT_SECONDS: ${MCP_TIMEOUT_SECONDS:-10}
+      MCP_MAX_RESPONSE_BYTES: ${MCP_MAX_RESPONSE_BYTES:-256000}
+      MCP_MAX_RECORDS: ${MCP_MAX_RECORDS:-50}
+      MCP_RETRY_ATTEMPTS: ${MCP_RETRY_ATTEMPTS:-1}
+      MCP_RETRY_BASE_SECONDS: ${MCP_RETRY_BASE_SECONDS:-0.5}
+      MAX_MCP_CALLS_PER_EXECUTION: ${MAX_MCP_CALLS_PER_EXECUTION:-20}
+      RUNBOOK_ROOT: /var/lib/test-resolution/runbooks
+      REPOSITORY_WORKSPACE_ROOT: /var/lib/test-resolution/repository
+      REDACTION_ENABLED: "true"
+      PATCH_CREATION_ENABLED: "false"
+      PR_CREATION_ENABLED: "false"
+      PATCH_ALLOWED_PATHS: ${PATCH_ALLOWED_PATHS:-}
+      SANDBOX_BACKEND: ${SANDBOX_BACKEND:-local}
+      SANDBOX_ROOT: /var/lib/test-resolution/sandboxes
+      MAX_PATCH_BYTES: ${MAX_PATCH_BYTES:-1048576}
+      SANDBOX_MAX_FILES: ${SANDBOX_MAX_FILES:-20000}
+      SANDBOX_MAX_TOTAL_BYTES: ${SANDBOX_MAX_TOTAL_BYTES:-200000000}
+      SANDBOX_MAX_FILE_BYTES: ${SANDBOX_MAX_FILE_BYTES:-5000000}
+      VALIDATION_ENABLED: "false"
+      VALIDATION_SUITES: ${VALIDATION_SUITES:-}
+      VALIDATION_RUNNER_BACKEND: ${VALIDATION_RUNNER_BACKEND:-local}
+      VALIDATION_MAX_OUTPUT_BYTES: ${VALIDATION_MAX_OUTPUT_BYTES:-512000}
+      VALIDATION_RUNNER_IMAGE_DIGEST: ${VALIDATION_RUNNER_IMAGE_DIGEST:-}
+      PR_BASE_BRANCH: ${PR_BASE_BRANCH:-main}
+      PR_HEAD_BRANCH_PREFIX: ${PR_HEAD_BRANCH_PREFIX:-agent/test-resolution}
+      HUMAN_DECISIONS_ENABLED: "false"
+      HUMAN_DECISION_TOKEN: ${HUMAN_DECISION_TOKEN:-}
+    ports:
+      - "127.0.0.1:9101:9101"
+    volumes:
+      - objectstore:/var/lib/test-resolution/objects
+      - sandboxstore:/var/lib/test-resolution/sandboxes
+      - ./var/artifacts:/var/lib/test-resolution/artifacts:ro
+      - ./docs/runbooks:/var/lib/test-resolution/runbooks:ro
+      - ./var/repository:/var/lib/test-resolution/repository:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    # The API image healthcheck probes port 8000; the worker serves no HTTP.
+    healthcheck:
+      disable: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  pgdata:
+  objectstore:
+  sandboxstore:

@@ -1,0 +1,36 @@
+# EXAMPLE ONLY. Enable only after the ingress owner approves the host, TLS
+# certificate and source restrictions. CI must reach the webhook over TLS; do not
+# expose the API without an approved WAF/rate-limit policy in front of it.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: test-resolution-api
+  namespace: test-resolution
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "1m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "30"
+spec:
+  ingressClassName: REPLACE_WITH_INGRESS_CLASS
+  tls:
+    - hosts:
+        - REPLACE_WITH_PUBLIC_HOST
+      secretName: REPLACE_WITH_TLS_SECRET
+  rules:
+    - host: REPLACE_WITH_PUBLIC_HOST
+      http:
+        paths:
+          - path: /api/v1/
+            pathType: Prefix
+            backend:
+              service:
+                name: test-resolution-api
+                port:
+                  name: http
+          - path: /health/
+            pathType: Prefix
+            backend:
+              service:
+                name: test-resolution-api
+                port:
+                  name: http

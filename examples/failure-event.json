@@ -1,0 +1,30 @@
+{
+  "event_id": "3f0f8f2a-2b1c-4f3d-9e4a-6b7c8d9e0f12",
+  "schema_version": "1.0",
+  "provider": "github_actions",
+  "repository": "bank/example-checkout",
+  "commit_sha": "0123456789abcdef0123456789abcdef01234567",
+  "branch": "feature/checkout-fix",
+  "run_id": "gh-run-987654321",
+  "job_id": "playwright-chromium",
+  "environment": "ephemeral-test",
+  "test_framework": "playwright",
+  "test_run_timestamp": "2026-01-01T12:00:00Z",
+  "failed_tests": [
+    {
+      "test_id": "checkout.spec.ts::checkout succeeds",
+      "file": "tests/checkout.spec.ts",
+      "project": "chromium",
+      "retry": 0,
+      "error_type": "TimeoutError",
+      "error_summary": "Expected locator getByRole('button', { name: 'Pay now' }) to become visible"
+    }
+  ],
+  "artifact_references": {
+    "playwright_report": "artifact-7f3c-report",
+    "trace": "artifact-7f3c-trace",
+    "screenshot": "artifact-7f3c-screenshot",
+    "console_log": "artifact-7f3c-console",
+    "network_log": "artifact-7f3c-network"
+  }
+}

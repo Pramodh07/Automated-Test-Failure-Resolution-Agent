@@ -1,0 +1,48 @@
+{
+  "config": {
+    "rootDir": ".",
+    "version": "1.50.0"
+  },
+  "suites": [
+    {
+      "title": "checkout.spec.ts",
+      "file": "tests/checkout.spec.ts",
+      "specs": [
+        {
+          "title": "checkout succeeds with a saved card",
+          "file": "tests/checkout.spec.ts",
+          "line": 18,
+          "tests": [
+            {
+              "projectName": "chromium",
+              "results": [
+                {
+                  "status": "failed",
+                  "retry": 0,
+                  "duration": 30042,
+                  "error": {
+                    "message": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Pay now' })\n",
+                    "stack": "TimeoutError: locator.click: Timeout 30000ms exceeded.\n    at CheckoutPage.submit (/repo/tests/pages/checkout.ts:42:13)\n    at /repo/tests/checkout.spec.ts:24:5"
+                  },
+                  "attachments": [
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "test-results/checkout-trace.zip"
+                    },
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "test-results/checkout-failure.png"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": []
+}

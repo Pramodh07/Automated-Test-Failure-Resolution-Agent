@@ -1,0 +1,19 @@
+# The reviewed storage adapter is a local encrypted volume. This claim therefore
+# asks for ReadWriteMany because both the API (evidence read) and the worker
+# (evidence write) mount it. If the platform cannot provide RWX, do not silently
+# fall back to ReadWriteOnce across nodes: co-locate the two pods on one node or
+# deploy the reviewed object-store adapter instead.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: test-resolution-objectstore
+  namespace: test-resolution
+  labels:
+    app.kubernetes.io/name: test-resolution
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: REPLACE_WITH_ENCRYPTED_RWX_STORAGE_CLASS
+  resources:
+    requests:
+      storage: 100Gi

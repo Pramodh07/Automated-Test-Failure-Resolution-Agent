@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: test-resolution
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - configmap.yaml
+  - objectstore-pvc.yaml
+  - job-migrate.yaml
+  - deployment-api.yaml
+  - deployment-worker.yaml
+  - service.yaml
+  - networkpolicy.yaml
+  - cronjob-purge.yaml
+  - pdb.yaml
+# Deliberately excluded:
+#   secret.example.yaml  -> provision the real Secret out of band
+#   ingress.example.yaml -> requires host, TLS and ingress-owner approval
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: test-resolution
+    includeSelectors: false

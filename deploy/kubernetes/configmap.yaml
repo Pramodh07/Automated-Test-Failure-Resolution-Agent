@@ -1,0 +1,104 @@
+# Non-secret configuration. Reviewed values only; secrets come from the
+# externally provisioned Secret named test-resolution-secrets.
+#
+# APP_ENV=production enables fail-closed validation: an approved LLM provider,
+# a real model name, redaction enabled, non-empty allowlists and a distinct
+# evidence-reader token are all required.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: test-resolution-config
+  namespace: test-resolution
+  labels:
+    app.kubernetes.io/name: test-resolution
+data:
+  APP_ENV: "production"
+  LOG_LEVEL: "INFO"
+  JSON_LOGS: "true"
+
+  OBSERVABILITY_ENABLED: "true"
+  METRICS_ENABLED: "true"
+  OTEL_SERVICE_NAMESPACE: "test-resolution"
+  OTEL_TRACES_EXPORTER: "otlp"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "https://otel-collector.observability.svc:4318"
+  OTEL_TRACES_SAMPLE_RATIO: "0.1"
+  WORKER_METRICS_ENABLED: "true"
+  WORKER_METRICS_HOST: "0.0.0.0"
+  WORKER_METRICS_PORT: "9101"
+
+  QUEUE_BACKEND: "local"
+  # local requires the encrypted ReadWriteMany volume below. To use the reviewed
+  # S3 adapter set OBJECT_STORAGE_BACKEND=s3 plus S3_ENDPOINT_URL, S3_BUCKET,
+  # S3_REGION and the S3 credentials in the Secret, then remove the PVC.
+  OBJECT_STORAGE_BACKEND: "local"
+  OBJECT_STORAGE_ROOT: "/var/lib/test-resolution/objects"
+  ARTIFACT_SOURCE_ROOT: "/var/lib/test-resolution/artifacts"
+  EVIDENCE_RETENTION_DAYS: "30"
+  MAX_EVIDENCE_BYTES: "20000000"
+  MAX_EVIDENCE_BYTES_PER_EXECUTION: "50000000"
+  MAX_EVIDENCE_ITEMS_PER_EXECUTION: "50"
+
+  LLM_PROVIDER: "openai"
+  LLM_MODEL: "REPLACE_WITH_APPROVED_MODEL"
+  LLM_BASE_URL: "https://api.openai.com/v1"
+  LLM_TIMEOUT_SECONDS: "30"
+  LLM_MAX_ATTEMPTS: "3"
+  LLM_MAX_REQUESTS_PER_MINUTE: "60"
+  LLM_MAX_CALLS_PER_EXECUTION: "8"
+  LLM_MAX_COST_PER_EXECUTION: "1.00"
+  LLM_MIN_CONFIDENCE_FOR_INVESTIGATION: "0.7"
+
+  CI_WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS: "300"
+  MAX_WEBHOOK_BYTES: "1000000"
+
+  GIT_PROVIDER: "github"
+  GIT_API_BASE_URL: "https://api.github.com"
+  GIT_API_TIMEOUT_SECONDS: "10"
+  GIT_ALLOWED_REPOSITORIES: "REPLACE_WITH_REPOSITORY_ALLOWLIST"
+  GIT_ALLOWED_BRANCHES: "main"
+
+  MCP_ENABLED: "true"
+  MCP_CLIENT_BACKEND: "local"
+  MCP_ALLOWED_SERVERS: "local"
+  MCP_TIMEOUT_SECONDS: "10"
+  MCP_MAX_RESPONSE_BYTES: "256000"
+  MCP_MAX_RECORDS: "50"
+  MCP_RETRY_ATTEMPTS: "1"
+  MCP_RETRY_BASE_SECONDS: "0.5"
+
+  REDACTION_ENABLED: "true"
+
+  PATCH_CREATION_ENABLED: "false"
+  PR_CREATION_ENABLED: "false"
+  PATCH_ALLOWED_PATHS: ""
+  SANDBOX_BACKEND: "local"
+  SANDBOX_ROOT: "/var/lib/test-resolution/sandboxes"
+  MAX_PATCH_BYTES: "1048576"
+  SANDBOX_MAX_FILES: "20000"
+  SANDBOX_MAX_TOTAL_BYTES: "200000000"
+  SANDBOX_MAX_FILE_BYTES: "5000000"
+  REPOSITORY_WORKSPACE_ROOT: "/var/lib/test-resolution/repository"
+
+  VALIDATION_ENABLED: "false"
+  VALIDATION_SUITES: ""
+  VALIDATION_RUNNER_BACKEND: "local"
+  VALIDATION_MAX_OUTPUT_BYTES: "512000"
+  VALIDATION_RUNNER_IMAGE_DIGEST: ""
+
+  PR_BASE_BRANCH: "main"
+  PR_HEAD_BRANCH_PREFIX: "agent/test-resolution"
+
+  HUMAN_DECISIONS_ENABLED: "false"
+  HUMAN_ASSERTION_ISSUER: "test-resolution-auth-proxy"
+  HUMAN_ASSERTION_AUDIENCE: "test-resolution-agent"
+  HUMAN_ASSERTION_MAX_AGE_SECONDS: "300"
+  HUMAN_REQUIRED_ROLE: "test-resolution-approver"
+  HUMAN_ALLOWED_ORIGINS: "REPLACE_WITH_REVIEW_UI_ORIGIN"
+
+  AUDIT_EXPORT_ENABLED: "false"
+  AUDIT_EXPORT_ENDPOINT: "REPLACE_WITH_SIEM_COLLECTOR_URL"
+  AUDIT_EXPORT_ALLOW_INSECURE_HTTP: "false"
+  AUDIT_EXPORT_BATCH_SIZE: "200"
+  AUDIT_EXPORT_MAX_BATCHES: "20"
+
+  SHADOW_MODE_ENABLED: "false"

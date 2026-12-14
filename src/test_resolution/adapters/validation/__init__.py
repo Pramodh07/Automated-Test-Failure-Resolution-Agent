@@ -1,0 +1,1 @@
+"""Approved deterministic validation adapters."""

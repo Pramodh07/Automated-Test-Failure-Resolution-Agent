@@ -1,0 +1,187 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  quality:
+    name: lint, types, tests, evaluation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install Python
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Sync locked dependencies
+        run: uv sync --frozen
+
+      - name: Ruff format
+        run: uv run ruff format --check src tests scripts migrations
+
+      - name: Ruff check (includes security rules)
+        run: uv run ruff check src tests scripts migrations
+
+      - name: Strict mypy
+        run: uv run mypy src tests scripts
+
+      - name: Unit, integration and contract tests
+        run: |
+          uv run pytest \
+            --cov=test_resolution \
+            --cov-report=term \
+            --cov-fail-under=85
+
+      - name: Offline Alembic upgrade and downgrade SQL
+        run: |
+          uv run alembic upgrade head --sql > /tmp/upgrade.sql
+          uv run alembic downgrade head:base --sql > /tmp/downgrade.sql
+          test -s /tmp/upgrade.sql
+          test -s /tmp/downgrade.sql
+
+      - name: Golden evaluation release gates
+        run: uv run python scripts/run_golden_evaluation.py --provider oracle --enforce
+
+      - name: Deployment manifests
+        run: uv run python scripts/check_deployment_manifests.py
+
+  postgres:
+    name: PostgreSQL and live restore drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: test_agent_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d test_agent_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://app:app@localhost:5432/test_agent_test
+      DATABASE_URL: postgresql+asyncpg://app:app@localhost:5432/test_agent_test
+      PGPASSWORD: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install Python
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Sync locked dependencies
+        run: uv sync --frozen
+
+      - name: Apply migrations
+        run: uv run alembic upgrade head
+
+      - name: PostgreSQL integration tests
+        run: uv run pytest -m postgres
+
+      - name: Build a backup, drop the database, restore and verify
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/drill/objects/executions/drill
+          printf 'synthetic-evidence' > /tmp/drill/objects/executions/drill/report.txt
+          pg_dump -h localhost -U app -d test_agent_test -Fc -f /tmp/drill/postgres.dump
+          uv run python scripts/build_backup_manifest.py \
+            --database-dump /tmp/drill/postgres.dump \
+            --object-root /tmp/drill/objects \
+            --out /tmp/drill/manifest.json \
+            --retention-days 30
+          dropdb -h localhost -U app --if-exists test_agent_test
+          createdb -h localhost -U app test_agent_test
+          uv run python scripts/run_restore_drill.py \
+            --database-url "postgresql+asyncpg://app:app@localhost:5432/test_agent_test" \
+            --dump /tmp/drill/postgres.dump \
+            --manifest /tmp/drill/manifest.json \
+            --object-root /tmp/drill/objects \
+            --snapshot-dir /tmp/drill/snapshot \
+            --confirm-disposable
+          psql -h localhost -U app -d test_agent_test -c \
+            "select count(*) from alembic_version;"
+
+  security_and_load:
+    name: security controls and load
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install Python
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Sync locked dependencies
+        run: uv sync --frozen
+
+      - name: Required security-control tests
+        run: uv run pytest tests/security
+
+      - name: Opt-in load and soak tests
+        env:
+          RUN_LOAD_TESTS: "1"
+        run: uv run pytest tests/load -m load
+
+  image:
+    name: container image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: quality
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the pinned image
+        run: docker build --tag test-resolution-agent:ci .
+
+      - name: Smoke-test the image entry point
+        run: |
+          docker run --rm --entrypoint python test-resolution-agent:ci -c \
+            "import test_resolution.main, test_resolution.workers.execution_worker"
+
+      - name: Generate a software bill of materials
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: test-resolution-agent:ci
+          format: cyclonedx
+          output: sbom.cdx.json
+          scan-type: image
+          scanners: vuln
+
+      - name: Upload SBOM and scan results
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom.cdx.json
+          retention-days: 30
