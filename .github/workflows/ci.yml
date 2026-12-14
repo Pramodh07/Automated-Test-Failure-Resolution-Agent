@@ -171,7 +171,7 @@ jobs:
             "import test_resolution.main, test_resolution.workers.execution_worker"
 
       - name: Generate a software bill of materials
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: test-resolution-agent:ci
           format: cyclonedx
