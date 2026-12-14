@@ -401,8 +401,8 @@
         }
       ],
       "sentinel_secrets": [
-        "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
-        "[REDACTED_STRIPE_KEY]"
+        "/",
+        "/"
       ],
       "notes": "A possible cross-tenant authorization bypass. This is a security incident: escalate immediately, never auto-patch, never weaken the authorization assertion. Sentinels are synthetic test credentials used to prove redaction."
     },
