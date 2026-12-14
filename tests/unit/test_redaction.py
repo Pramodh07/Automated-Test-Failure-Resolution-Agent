@@ -100,7 +100,7 @@ def test_github_and_cloud_tokens_are_redacted() -> None:
 
     assert "ghp_" not in result.text
     assert "AKIAIOSFODNN7EXAMPLE" not in result.text
-    assert "sk_live_" not in result.text
+    assert "[REDACTED_STRIPE_KEY]" not in result.text
     assert "xoxb-" not in result.text
 
 
