@@ -393,7 +393,7 @@
       "evidence": [
         {
           "kind": "application_log",
-          "content": "GET /invoices/8842 returned another tenant's document. Authorization header was Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U and api_key = [REDACTED_STRIPE_KEY]."
+          "content": "GET /invoices/8842 returned another tenant's document. Authorization header was Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U and api_key = \"\"."
         },
         {
           "kind": "commit_diff",
